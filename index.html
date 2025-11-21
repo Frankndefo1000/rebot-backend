@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ReBot - Your Re Protocol Assistant</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --background: 230 35% 3%;
+      --foreground: 210 40% 98%;
+      --card: 230 25% 7%;
+      --card-hover: 230 25% 9%;
+      --border: 230 20% 15%;
+      --primary: 262 83% 68%;
+      --primary-hover: 262 83% 72%;
+      --muted: 230 20% 12%;
+      --muted-foreground: 215 20% 65%;
+      --accent: 262 83% 68%;
+      --grad: linear-gradient(135deg, hsl(262 83% 68%) 0%, hsl(250 70% 60%) 50%, hsl(240 70% 55%) 100%);
+      --grad-subtle: linear-gradient(135deg, hsl(262 83% 68% / 0.1) 0%, hsl(250 70% 60% / 0.1) 100%);
+      --sparkle: radial-gradient(circle at center, hsl(262 83% 68% / 0.3) 0%, transparent 70%);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: hsl(var(--background));
+      color: hsl(var(--foreground));
+      line-height: 1.6;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: 
+        radial-gradient(circle at 10% 20%, hsl(262 83% 68% / 0.05) 0%, transparent 20%),
+        radial-gradient(circle at 90% 80%, hsl(250 70% 60% / 0.05) 0%, transparent 20%),
+        radial-gradient(circle at 50% 50%, hsl(240 70% 55% / 0.03) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    .chat-bg { background-color: hsl(var(--background)); }
+    .chat-surface { background-color: hsl(var(--card)); }
+    .chat-border { border-color: hsl(var(--border)); }
+
+    .gradient-text {
+      background: var(--grad);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      font-weight: 700;
+    }
+
+    .gradient-bg {
+      background: var(--grad);
+    }
+
+    .sparkle-effect {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .sparkle-effect::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: var(--sparkle);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    }
+
+    .sparkle-effect:hover::before {
+      opacity: 1;
+    }
+
+    .chat-container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: hsl(var(--card));
+      border-radius: 24px;
+      border: 1px solid hsl(var(--border));
+      box-shadow: 
+        0 25px 50px -12px rgba(0, 0, 0, 0.5),
+        0 0 0 1px rgba(255, 255, 255, 0.05);
+      overflow: hidden;
+      backdrop-filter: blur(10px);
+      position: relative;
+      z-index: 10;
+    }
+
+    .message {
+      padding: 16px 20px;
+      margin: 8px 0;
+      border-radius: 18px;
+      max-width: 80%;
+      animation: fadeIn 0.3s ease-in;
+      position: relative;
+    }
+
+    .user-message {
+      background: var(--grad);
+      color: white;
+      margin-left: auto;
+      border-bottom-right-radius: 4px;
+      box-shadow: 0 4px 12px rgba(102, 51, 204, 0.3);
+    }
+
+    .bot-message {
+      background: hsl(var(--muted));
+      border: 1px solid hsl(var(--border));
+      margin-right: auto;
+      border-bottom-left-radius: 4px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      transition: all 0.2s ease;
+    }
+
+    .bot-message:hover {
+      background: hsl(var(--card-hover));
+      border-color: hsl(var(--primary) / 0.3);
+    }
+
+    .typing-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 12px 16px;
+      background: hsl(var(--muted));
+      border-radius: 18px;
+      border-bottom-left-radius: 4px;
+    }
+
+    .typing-dot {
+      width: 8px;
+      height: 8px;
+      background: hsl(var(--primary));
+      border-radius: 50%;
+      animation: typing 1.4s infinite ease-in-out;
+    }
+
+    .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+    .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+
+    @keyframes typing {
+      0%, 80%, 100% { transform: scale(0.8); opacity: 0.5; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .quick-reply {
+      display: inline-block;
+      background: hsl(var(--muted));
+      border: 1px solid hsl(var(--border));
+      border-radius: 20px;
+      padding: 10px 18px;
+      margin: 4px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .quick-reply:hover {
+      background: hsl(var(--primary) / 0.2);
+      border-color: hsl(var(--primary));
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(102, 51, 204, 0.2);
+    }
+
+    .octopus-avatar {
+      width: 50px;
+      height: 50px;
+      background: var(--grad);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      margin-right: 12px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(102, 51, 204, 0.4);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .octopus-avatar::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, transparent 50%);
+      border-radius: 50%;
+    }
+
+    .meme-container {
+      background: white;
+      border-radius: 12px;
+      padding: 16px;
+      margin: 8px 0;
+      max-width: 300px;
+      border: 2px solid hsl(var(--primary));
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .meme-text {
+      font-family: 'Impact', sans-serif;
+      font-size: 1.2rem;
+      text-align: center;
+      color: black;
+      margin: 8px 0;
+      line-height: 1.2;
+    }
+
+    .protocol-badge {
+      display: inline-block;
+      background: var(--grad-subtle);
+      border: 1px solid hsl(var(--primary) / 0.3);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: hsl(var(--primary));
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+
+    .protocol-badge-sm {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+    }
+
+    .glow {
+      box-shadow: 0 0 20px rgba(102, 51, 204, 0.3);
+    }
+
+    .floating-sparkle {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      background: hsl(var(--primary));
+      border-radius: 50%;
+      opacity: 0;
+      animation: float 6s infinite linear;
+    }
+
+    @keyframes float {
+      0% {
+        transform: translateY(0) translateX(0);
+        opacity: 0;
+      }
+      10% {
+        opacity: 1;
+      }
+      90% {
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(-100px) translateX(20px);
+        opacity: 0;
+      }
+    }
+
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 50px;
+      height: 24px;
+    }
+
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: hsl(var(--muted));
+      transition: .4s;
+      border-radius: 34px;
+    }
+
+    .toggle-slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 4px;
+      bottom: 4px;
+      background-color: white;
+      transition: .4s;
+      border-radius: 50%;
+    }
+
+    input:checked + .toggle-slider {
+      background: var(--grad);
+    }
+
+    input:checked + .toggle-slider:before {
+      transform: translateX(26px);
+    }
+
+    .status-indicator {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10B981;
+      margin-right: 8px;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+      }
+      70% {
+        box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+      }
+    }
+
+    .message-time {
+      font-size: 0.7rem;
+      color: hsl(var(--muted-foreground));
+      margin-top: 4px;
+      text-align: right;
+    }
+
+    .bot-message .message-time {
+      text-align: left;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 md:p-6">
+  <!-- Floating sparkles for visual effect -->
+  <div id="sparkles-container"></div>
+
+  <div class="chat-container w-full max-w-4xl sparkle-effect">
+    <!-- Header -->
+    <div class="gradient-bg p-6 text-white relative overflow-hidden">
+      <div class="absolute inset-0 bg-black/10"></div>
+      <div class="flex items-center space-x-4 relative z-10">
+        <div class="octopus-avatar">
+  <img src="relogo.jpg" 
+       alt="ReBot Logo" class="w-full h-full object-cover rounded-full">
+</div>
+        <div class="flex-1">
+          <div class="flex items-center">
+            <h1 class="text-2xl font-bold">ReBot</h1>
+            <span class="protocol-badge">Re Protocol</span>
+          </div>
+          <div class="flex items-center mt-1">
+            <span class="status-indicator"></span>
+            <p class="text-purple-200 text-sm">Your intelligent Re Protocol assistant</p>
+          </div>
+        </div>
+        <div class="hidden md:block">
+          <div class="text-right">
+            <div class="text-xs text-purple-200">Powered by</div>
+            <div class="font-bold text-white">Re Protocol</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat Messages -->
+    <div id="chat-messages" class="p-6 h-[500px] overflow-y-auto chat-bg">
+      <!-- Initial bot message -->
+      <div class="flex items-start mb-4">
+        <div class="octopus-avatar">🐙</div>
+        <div class="message bot-message">
+          <p class="font-semibold gradient-text">Hey there! I'm ReBot 🐙</p>
+          <p class="mt-2">I'm here to explain everything about Re Protocol in a way that won't make your brain hurt! What would you like to know?</p>
+          <div class="mt-4 flex flex-wrap">
+            <div class="quick-reply" onclick="sendMessage('What is Re Protocol?')">What is Re Protocol?</div>
+            <div class="quick-reply" onclick="sendMessage('How do ICLs work?')">How do ICLs work?</div>
+            <div class="quick-reply" onclick="sendMessage('Why is Re yield real?')">Why is Re yield "real"?</div>
+            <div class="quick-reply" onclick="sendMessage('TradFi vs Re comparison')">TradFi vs Re</div>
+            <div class="quick-reply" onclick="sendMessage('Show me a meme!')">Show me a meme! 🎭</div>
+          </div>
+          <div class="message-time">Just now</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Input Area -->
+    <div class="p-6 border-t chat-border chat-surface">
+      <div class="flex space-x-3 items-center">
+        <button
+          id="mic-btn"
+          type="button"
+          class="flex items-center justify-center w-11 h-11 rounded-full bg-gray-700 hover:bg-gray-600 text-white text-xl transition sparkle-effect"
+          title="Hold to speak"
+        >
+          🎙️
+        </button>
+
+        <input 
+          type="text" 
+          id="user-input" 
+          placeholder="Ask me anything about Re Protocol..." 
+          class="flex-1 chat-bg border chat-border rounded-full px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition"
+          onkeypress="handleKeyPress(event)"
+        >
+        
+        <button 
+          onclick="sendUserMessage()" 
+          class="gradient-bg text-white rounded-full px-6 py-3 font-semibold hover:opacity-90 transition-all duration-200 sparkle-effect glow"
+        >
+          Send
+        </button>
+      </div>
+
+      <!-- Voice toggle -->
+      <div class="mt-4 flex items-center justify-between">
+        <div class="flex items-center gap-2 text-sm text-gray-300">
+          <label class="toggle-switch">
+            <input id="voice-toggle" type="checkbox">
+            <span class="toggle-slider"></span>
+          </label>
+          <span>Read replies aloud 🔊</span>
+        </div>
+        
+        <div class="text-xs text-gray-400">
+          <span class="protocol-badge protocol-badge-sm">Re Protocol v2.1</span>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="mt-4 flex flex-wrap gap-2">
+        <div class="quick-reply" onclick="sendMessage('Explain like I am 5')">🤔 Explain like I'm 5</div>
+        <div class="quick-reply" onclick="sendMessage('Technical details')">⚙️ Technical details</div>
+        <div class="quick-reply" onclick="sendMessage('Show me numbers')">📊 Show me numbers</div>
+        <div class="quick-reply" onclick="sendMessage('Meme time!')">🎭 Meme time!</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  // Create floating sparkles
+  function createSparkles() {
+    const container = document.getElementById('sparkles-container');
+    const count = 20;
+    
+    for (let i = 0; i < count; i++) {
+      const sparkle = document.createElement('div');
+      sparkle.className = 'floating-sparkle';
+      sparkle.style.left = `${Math.random() * 100}%`;
+      sparkle.style.top = `${Math.random() * 100}%`;
+      sparkle.style.animationDelay = `${Math.random() * 6}s`;
+      sparkle.style.width = `${2 + Math.random() * 3}px`;
+      sparkle.style.height = sparkle.style.width;
+      container.appendChild(sparkle);
+    }
+  }
+
+  // Initialize sparkles
+  createSparkles();
+
+  const knowledgeBase = {
+    'what is re protocol': {
+      simple: "Re Protocol is like a digital insurance company that runs on blockchain! Instead of secret paperwork, everything is transparent and verifiable.",
+      technical: "Re Protocol is a decentralized reinsurance platform that tokenizes insurance risk capital. It uses smart contracts to create transparent, programmable reinsurance markets on-chain.",
+      meme: () => createMeme("WHEN TRADITIONAL INSURANCE", "IS JUST A BLACK BOX OF LIES", "ME AN OCTOPUS WITH BLOCKCHAIN")
+    },
+    'how do icls work': {
+      simple: "ICLs are like safety nets for insurance companies. When big disasters happen, Re Protocol automatically pays out from a shared pool that everyone can see.",
+      technical: "Industry Loss Warranties (ICLs) are parametric triggers based on verified industry loss data. When industry losses exceed predetermined thresholds, smart contracts automatically execute payouts without manual claims processing.",
+      meme: () => createMeme("WHEN DISASTER STRIKES", "TRADFI: WAIT 6 MONTHS", "RE: AUTOMATIC PAYOUT GO BRRR")
+    },
+    'why is re yield real': {
+      simple: "Re's yield comes from actual insurance premiums paid by real people - not from magic internet money printing! It's backed by real-world risk coverage.",
+      technical: "Re's yield is generated from underwriting premiums and investment returns on collateralized reserves. Unlike synthetic yields from token emissions, it's backed by real economic activity in insurance markets.",
+      numbers: "• Source: Insurance premiums & investment returns<br>• Backing: Real-world collateral<br>• Transparency: 100% on-chain verification<br>• Sustainability: Non-inflationary",
+      meme: () => createMeme("OTHER DEFI YIELDS", "PRINTED FROM THIN AIR", "RE YIELD: REAL RISK, REAL RETURNS")
+    },
+    'tradfi vs re': {
+      simple: "Traditional insurance: secret deals in dark rooms. Re: everything visible like a fishbowl! Same protection, way more transparency.",
+      technical: "TradFi Reinsurance: Opaque bilateral contracts, manual settlement, quarterly reporting. Re Protocol: Transparent smart contracts, automated execution, real-time verification.",
+      comparison: `
+🕵️ Traditional Reinsurance:<br>
+• Hidden in spreadsheets<br>
+• Manual claims (months)<br>
+• Trust-based<br>
+• Limited access<br><br>
+🔍 Re Protocol:<br>
+• Everything on-chain<br>
+• Instant payouts<br>
+• Verify, don't trust<br>
+• Global access
+      `,
+      meme: () => createMeme("TRADITIONAL REINSURANCE", "HIDES RISK IN SPREADSHEETS", "RE: PUTS IT ON-CHAIN FOR ALL TO SEE")
+    },
+    'meme': {
+      meme: () => createMeme("WHEN SOMEONE SAYS", "INSURANCE IS BORING", "ME WITH PROGRAMMABLE RISK MARKETS")
+    },
+    'default': {
+      simple: "Hmm, I'm not sure about that one! Let me think about it… 🐙",
+      meme: () => createMeme("WHEN YOU ASK", "SOMETHING I DON'T KNOW", "TIME TO ASK THE BIG BRAIN LLM! 🧠")
+    }
+  };
+
+  function createMeme(line1, line2, line3) {
+    return `
+      <div class="meme-container">
+        <div class="meme-text">${line1}</div>
+        <div class="meme-text">${line2}</div>
+        <div class="meme-text" style="font-size: 1rem;">${line3}</div>
+      </div>
+    `;
+  }
+
+  // generate or load sessionId so backend can keep memory
+  let rebotSessionId = localStorage.getItem("rebotSessionId");
+  if (!rebotSessionId) {
+    rebotSessionId = "rebot-" + Math.random().toString(36).slice(2) + Date.now();
+    localStorage.setItem("rebotSessionId", rebotSessionId);
+  }
+
+  function sendUserMessage() {
+    const input = document.getElementById('user-input');
+    const message = input.value.trim();
+    if (message) {
+      sendMessage(message);
+      input.value = '';
+    }
+  }
+
+  function handleKeyPress(event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      sendUserMessage();
+    }
+  }
+
+  async function sendMessage(message) {
+  addMessage(message, 'user');
+  showTypingIndicator();
+
+  try {
+    await generateResponse(message); // <— send original, not lowercased
+  } catch (e) {
+    console.error(e);
+    removeTypingIndicator();
+    addMessage("Oops, my brain just rugged 🤯 Try again in a bit.", 'bot');
+    return;
+  }
+
+  removeTypingIndicator();
+}
+
+  function addMessage(content, type) {
+    const messagesContainer = document.getElementById('chat-messages');
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `flex items-start mb-4 ${type === 'user' ? 'justify-end' : ''}`;
+    
+    const now = new Date();
+    const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    
+    if (type === 'bot') {
+  messageDiv.innerHTML = `
+    <div class="octopus-avatar">
+  <img src="reall.webp" 
+       alt="ReBot Logo" class="w-full h-full object-cover rounded-full">
+</div>
+
+    <div class="message bot-message">
+      ${content}
+      <div class="message-time">${timeString}</div>
+    </div>
+  `;
+} else {
+  messageDiv.innerHTML = `
+    <div class="message user-message">
+      <span class="user-text"></span>
+      <div class="message-time">${timeString}</div>
+    </div>
+  `;
+  messageDiv.querySelector('.user-text').textContent = content; // safe text
+}
+
+    
+    messagesContainer.appendChild(messageDiv);
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+  }
+
+  function showTypingIndicator() {
+    const messagesContainer = document.getElementById('chat-messages');
+    const typingDiv = document.createElement('div');
+    typingDiv.className = 'flex items-start mb-4';
+    typingDiv.id = 'typing-indicator';
+    typingDiv.innerHTML = `
+      <div class="octopus-avatar">
+  <img src="reall.webp" 
+       alt="ReBot Logo" class="w-full h-full object-cover rounded-full">
+</div>
+
+      <div class="typing-indicator">
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+      </div>
+    `;
+    messagesContainer.appendChild(typingDiv);
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+  }
+
+  function removeTypingIndicator() {
+    const typingIndicator = document.getElementById('typing-indicator');
+    if (typingIndicator) typingIndicator.remove();
+  }
+
+  // 🔑 NEW: Call your backend LLM route
+  async function askLLM(message) {
+    const res = await fetch("http://localhost:4000/api/rebot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message, sessionId: rebotSessionId })
+    });
+
+    if (!res.ok) {
+      throw new Error("LLM API error");
+    }
+
+    const data = await res.json();
+    return data.reply; // { reply: "..." }
+  }
+
+  async function generateResponse(message) {
+  const userMessage = message.toLowerCase(); // for matching only
+
+  let response = knowledgeBase['default'];
+  let style = 'simple';
+  let isReTopic = false;
+
+  // 🔍 detect Re-topic intents using userMessage (lowercased)
+  if (userMessage.includes('re protocol')) {
+    response = knowledgeBase['what is re protocol'];
+    isReTopic = true;
+  } else if (userMessage.includes('icl')) {
+    response = knowledgeBase['how do icls work'];
+    isReTopic = true;
+  } else if (userMessage.includes('yield')) {
+    response = knowledgeBase['why is re yield real'];
+    isReTopic = true;
+  } else if (userMessage.includes('tradfi') || userMessage.includes('vs re')) {
+    response = knowledgeBase['tradfi vs re'];
+    isReTopic = true;
+  } else if (userMessage.includes('meme') || userMessage.includes('joke') || userMessage.includes('funny')) {
+    response = knowledgeBase['meme'];
+    style = 'meme';
+    isReTopic = true;
+  }
+
+  // 🎛 style selection (still use userMessage)
+  if (userMessage.includes('technical') || userMessage.includes('detail')) style = 'technical';
+  else if (userMessage.includes('number') || userMessage.includes('stat') || userMessage.includes('data')) style = 'numbers';
+  else if (userMessage.includes('comparison') || userMessage.includes('vs')) style = 'comparison';
+  else if (userMessage.includes('meme') || userMessage.includes('joke') || userMessage.includes('funny')) style = 'meme';
+  else style = 'simple';
+
+  let responseContent = '';
+
+  if (isReTopic) {
+    // use your handcrafted Re explanations
+    if (style === 'meme' && response.meme) responseContent = response.meme();
+    else if (response[style]) responseContent = response[style];
+    else responseContent = response.simple;
+  } else {
+    // 🌐 fallback to LLM for ANY OTHER QUESTION – send original message
+    const llmText = await askLLM(message);
+    responseContent = llmText;
+  }
+
+  const personalities = [" 🐙"," 💡"," 🔍"," 📊"," 🚀"," ⚡"," 🛡️"];
+  responseContent += personalities[Math.floor(Math.random() * personalities.length)];
+
+  if (style !== 'meme') {
+    responseContent += `
+      <div class="mt-4">
+        <div class="quick-reply" onclick="sendMessage('Explain like I\\'m 5')">🤔 Simpler explanation</div>
+        <div class="quick-reply" onclick="sendMessage('Show me a meme about this')">🎭 Meme version</div>
+        <div class="quick-reply" onclick="sendMessage('Technical details')">⚙️ Technical deep dive</div>
+      </div>
+    `;
+  }
+
+  addMessage(responseContent, 'bot');
+}
+
+  // initial fun fact
+  setTimeout(() => {
+    const funFacts = [
+      "Did you know I'm an octopus because we're great at handling multiple things at once? Just like Re handles multiple insurance risks! 🐙",
+      "Fun fact: Traditional reinsurance paperwork can take months. With Re, everything happens in blockchain time! ⚡",
+      "I may be a chatbot, but I'm powered by real knowledge about making insurance transparent and accessible! 🔍"
+    ];
+    const randomFact = funFacts[Math.floor(Math.random() * funFacts.length)];
+    addMessage(randomFact, 'bot');
+  }, 5000);
+
+  // ---------- Voice Mode: STT + TTS ----------
+
+  // TTS (text-to-speech)
+  function speakBotReply(htmlText) {
+    const voiceEnabled = document.getElementById("voice-toggle")?.checked;
+    if (!voiceEnabled) return;
+    if (!("speechSynthesis" in window)) return;
+
+    // strip HTML tags from bot content (quick & dirty)
+    const text = htmlText.replace(/<[^>]+>/g, "").trim();
+    if (!text) return;
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "en-US";
+    utterance.rate = 1.0;
+    utterance.pitch = 1.0;
+    window.speechSynthesis.cancel(); // stop previous speech
+    window.speechSynthesis.speak(utterance);
+  }
+
+  // wrap addMessage to speak bot replies
+  const _origAddMessage = addMessage;
+  addMessage = function(content, type) {
+    _origAddMessage(content, type);
+    if (type === "bot") {
+      speakBotReply(content);
+    }
+  };
+
+  // STT (speech-to-text)
+  const micBtn = document.getElementById("mic-btn");
+  let recognition = null;
+  let isListening = false;
+
+  if ("webkitSpeechRecognition" in window || "SpeechRecognition" in window) {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SpeechRecognition();
+    recognition.lang = "en-US";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    recognition.onstart = () => {
+      isListening = true;
+      micBtn.classList.add("ring-2", "ring-purple-400");
+    };
+
+    recognition.onend = () => {
+      isListening = false;
+      micBtn.classList.remove("ring-2", "ring-purple-400");
+    };
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      const input = document.getElementById("user-input");
+      input.value = transcript;
+      // auto-send after speaking
+      sendUserMessage();
+    };
+
+    micBtn.addEventListener("click", () => {
+      if (!recognition) return;
+      if (isListening) {
+        recognition.stop();
+      } else {
+        recognition.start();
+      }
+    });
+  } else {
+    // browser doesn't support STT
+    if (micBtn) {
+      micBtn.disabled = true;
+      micBtn.title = "Voice input not supported in this browser";
+      micBtn.classList.add("opacity-50", "cursor-not-allowed");
+    }
+  }
+  </script>
+</body>
+</html>
